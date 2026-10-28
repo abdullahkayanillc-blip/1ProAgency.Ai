@@ -163,17 +163,18 @@ async function handleContact(request, env) {
   if (spamLike(p)) return json({ error: "spam_rejected" }, 400);
   const name = str(p.name, 120);
   const email = str(p.email, 254).toLowerCase();
+  const serviceValue = str(p.serviceValue || p.service_value, 120);
   const rawMessage = str(p.message, 5000);
   const message = redactSensitive(rawMessage);
   const consent = p.consent === true || p.consent === 1 || p.consent === "on" || p.consent === "true";
-  if (name.length < 2 || !EMAIL_RE.test(email) || rawMessage.length < 10 || !consent) {
+  if (name.length < 2 || !EMAIL_RE.test(email) || !serviceValue || rawMessage.length < 10 || !consent) {
     return json({ error: "invalid_input" }, 422);
   }
   const reference = `REF-${randomToken(6).slice(0, 8).toUpperCase()}`;
   const inquiryId = id();
   const inquiry = {
     id: inquiryId, name, email, country: str(p.country, 100), service: str(p.service, 160),
-    serviceValue: str(p.serviceValue || p.service_value, 120), level: str(p.level, 100),
+    serviceValue, level: str(p.level, 100),
     levelValue: str(p.levelValue || p.level_value, 80), budget: str(p.budget, 200),
     timeline: str(p.timeline || p.deadline, 120), message
   };
@@ -186,7 +187,7 @@ async function handleContact(request, env) {
     ORDER BY created_at DESC LIMIT 1`)
     .bind(email, inquiry.service, inquiry.serviceValue, message).first();
   if (duplicate) {
-    return json({ ok: true, duplicate: true, message: "We already received a matching inquiry recently." }, 200);
+    return json({ ok: true, duplicate: true, notification: "sent", message: "We already received a matching inquiry recently." }, 200);
   }
 
   await env.DB.prepare(`INSERT INTO inquiries
