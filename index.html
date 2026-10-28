@@ -1391,17 +1391,24 @@ details p{margin:10px 0 0}
       data.submitted_at = new Date().toISOString();
       status.textContent = "Adding you to the list…";
       status.className = "form-status pending";
-      postToWebhook(data)
-        .then(function () {
-          status.textContent = "Thanks — your signup request has been recorded. Newsletter delivery will begin after the sender is configured.";
-          status.className = "form-status ok";
-          newsForm.reset();
-        })
-        .catch(function () {
-          /* personal data is not stored in the browser */
-          status.textContent = webhookFailMessage();
-          status.className = "form-status err";
+      fetch("/api/newsletter", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: data.email })
+      }).then(function (res) {
+        return res.json().catch(function () { return {}; }).then(function (result) {
+          if (!res.ok) throw new Error(result.error || "request_failed");
+          return result;
         });
+      }).then(function () {
+        status.textContent = "Thanks — your signup request has been recorded. Newsletter delivery will begin after the sender is configured.";
+        status.className = "form-status ok";
+        newsForm.reset();
+      }).catch(function () {
+        status.textContent = webhookFailMessage();
+        status.className = "form-status err";
+      });
     });
   }
 
