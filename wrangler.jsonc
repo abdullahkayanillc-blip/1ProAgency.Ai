@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "1proagency-ai",
+  "main": "./index.js",
+  "compatibility_date": "2026-10-28",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./public/",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "1proagency-production",
+      "database_id": "ab1a8a73-951d-46a8-9b4b-beb7a6acc733"
+    }
+  ],
+  "vars": {
+    "FORMSPREE_ENDPOINT": "https://formspree.io/f/mjyvabvo"
+  },
+  "observability": {
+    "enabled": true
+  }
+}
