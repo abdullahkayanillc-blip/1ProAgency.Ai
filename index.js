@@ -93,6 +93,14 @@ function str(value, max = 2000) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
+function redactSensitive(value) {
+  let safe = str(value, 5000);
+  safe = safe.replace(/((?:password|passphrase|passcode|api[\s_-]*key|access[\s_-]*token|refresh[\s_-]*token|auth[\s_-]*token|authorization|client[\s_-]*secret|secret|token|cvv|cvc|card[\s_-]*(?:number|details)|credit[\s_-]*card|bank[\s_-]*account|routing[\s_-]*number|pin)\s*[:=]\s*)([^\r\n,;]{1,200})/gi, "$1[REDACTED]");
+  safe = safe.replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, "Bearer [REDACTED]");
+  safe = safe.replace(/\b(?:\d[ -]?){13,19}\b/g, "[REDACTED CARD/ACCOUNT NUMBER]");
+  return safe;
+}
+
 async function clientHash(request, env) {
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   return sha256(`${env.RATE_LIMIT_SALT || "1proagency-rate-limit-v1"}:${ip}`);
@@ -155,9 +163,10 @@ async function handleContact(request, env) {
   if (spamLike(p)) return json({ error: "spam_rejected" }, 400);
   const name = str(p.name, 120);
   const email = str(p.email, 254).toLowerCase();
-  const message = str(p.message, 5000);
+  const rawMessage = str(p.message, 5000);
+  const message = redactSensitive(rawMessage);
   const consent = p.consent === true || p.consent === 1 || p.consent === "on" || p.consent === "true";
-  if (name.length < 2 || !EMAIL_RE.test(email) || message.length < 10 || !consent) {
+  if (name.length < 2 || !EMAIL_RE.test(email) || rawMessage.length < 10 || !consent) {
     return json({ error: "invalid_input" }, 422);
   }
   const reference = `REF-${randomToken(6).slice(0, 8).toUpperCase()}`;
@@ -168,6 +177,18 @@ async function handleContact(request, env) {
     levelValue: str(p.levelValue || p.level_value, 80), budget: str(p.budget, 200),
     timeline: str(p.timeline || p.deadline, 120), message
   };
+
+  // Suppress matching inquiries for 24 hours only after a prior notification was accepted.
+  const duplicate = await env.DB.prepare(`SELECT id FROM inquiries
+    WHERE lower(email)=? AND service=? AND service_value=? AND message=?
+      AND notification_status='sent'
+      AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')
+    ORDER BY created_at DESC LIMIT 1`)
+    .bind(email, inquiry.service, inquiry.serviceValue, message).first();
+  if (duplicate) {
+    return json({ ok: true, duplicate: true, message: "We already received a matching inquiry recently." }, 200);
+  }
+
   await env.DB.prepare(`INSERT INTO inquiries
     (id,name,email,country,service,service_value,level,level_value,budget,timeline,message,consent,ip_hash)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`)
@@ -179,7 +200,7 @@ async function handleContact(request, env) {
   // The existing Formspree endpoint is a notification path, while D1 remains the durable record.
   // Failure to notify must not discard the inquiry already saved in D1.
   let notification = "not_configured";
-  let notificationError = "";
+  let notificationError = env.FORMSPREE_ENDPOINT ? "" : "Email notification endpoint is not configured";
   if (env.FORMSPREE_ENDPOINT) {
     try {
       const notify = await fetch(env.FORMSPREE_ENDPOINT, {
@@ -202,7 +223,16 @@ async function handleContact(request, env) {
   }
   await env.DB.prepare("UPDATE inquiries SET notification_status=?, notification_error=? WHERE id=?")
     .bind(notification, notificationError, inquiryId).run();
-  return json({ ok: true, reference, notification, message: "Your brief has been recorded." }, 201);
+
+  // Do not tell the visitor the inquiry completed successfully unless the email provider accepted it.
+  if (notification !== "sent") {
+    return json({
+      error: "notification_failed",
+      reference,
+      message: "We could not confirm email notification. Your inquiry may be saved; please retry shortly."
+    }, 502);
+  }
+  return json({ ok: true, reference, notification, message: "Your brief was recorded and the email notification was accepted." }, 201);
 }
 
 async function handleNewsletter(request, env) {
