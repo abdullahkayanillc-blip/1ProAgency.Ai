@@ -216,6 +216,38 @@ async function handleNewsletter(request, env) {
   return json({ ok: true, status: "pending", message: "Signup request recorded." }, 201);
 }
 
+
+const CHAT_KB = [
+  { pattern: /^(hi|hello|hey)\b|good (morning|evening)/i, reply: "Hi, I am the 1PROAGENCY website assistant. I can explain our services, package prices, payments, six-stage process, and how to start a project." },
+  { pattern: /297|quick-?win|launch offer|one-time/i, reply: "Quick-Win Automation is a launch offer at $297 one-time. It covers one defined n8n workflow, tested and documented, with launch support. Third-party hosting, AI usage and API charges are billed by their providers." },
+  { pattern: /price|pricing|cost|how much|budget|\$/i, reply: "Current catalogue prices: Quick-Win Automation $297 one-time; n8n-Only Setup Level 1 $800, Level 2 $1,200, Level 3 $1,600, Level 4 $2,400; n8n Full Project Level 1 $2,100, Level 2 $3,150, Level 3 $4,200, Level 4 $6,300; AI Business OS Starter $4,000, Growth $8,500, Complete $13,500. Other service cards may require a quote." },
+  { pattern: /pay|payment|payoneer|installment|deposit|invoice/i, reply: "Online checkout is not live yet. Choose a package and contact the team to request a payment link. The stated catalogue terms are 40/30/30 installments for catalogue projects; AI Business OS is 50% at kick-off and 50% at the agreed phase or package milestone. Confirm terms in writing before paying." },
+  { pattern: /lifetime/i, reply: "Lifetime access and lifetime support terms are still being confirmed, so they are not stated as guaranteed offer terms. Please ask the team on the Contact page for the current written scope." },
+  { pattern: /refund|cancel|guarantee/i, reply: "Refund and cancellation terms should be confirmed in writing before payment. Project delivery follows the signed scope; contact the team if an agreed workflow does not behave as specified." },
+  { pattern: /process|six|stage|step|how .*work|how .*start/i, reply: "Our six-stage system is Capture (collect inbound data), Normalize (validate and structure), Decide (rules and classification), Act (CRM/API/email actions), Verify (retries and human escalation), and Report (logs, summaries and hand-off). The team confirms the brief, then builds, tests and documents the work." },
+  { pattern: /account|sign ?up|log ?in|order|track|status/i, reply: "Use Sign Up to create an account or Log In if you already have one. My Account is intended for tracking orders and status. An order should only be treated as created when the server confirms it." },
+  { pattern: /industr|clinic|law|restaurant|store|real estate|business type/i, reply: "The industry finder covers multiple business types. Select your industry to see suggested systems, then use the website contact form to begin a project brief." },
+  { pattern: /amazon|fba|wholesale|private label/i, reply: "Amazon & Marketplace Commerce covers FBA, wholesale, private label, product research, sourcing, listing structure, keyword planning and Amazon SEO. Pricing is quote-based." },
+  { pattern: /shopify|e-?commerce|store setup|dtc/i, reply: "Shopify & DTC Commerce covers store structure, product systems, landing pages, customer journeys, payments and marketing automation. Pricing is quote-based." },
+  { pattern: /seo|ppc|google ads|meta ads|tiktok|traffic|growth/i, reply: "SEO & PPC Growth Systems cover keyword research, on-page structure, Google, Meta and TikTok advertising, and conversion tracking. Pricing is quote-based." },
+  { pattern: /brand|website|landing page|logo|web design/i, reply: "Brand & Website Systems cover brand identity, web design, landing pages, UX structure, performance, SEO and maintenance. Pricing is quote-based." },
+  { pattern: /ugc|creative|video|hook/i, reply: "AI UGC & Creative Systems cover hooks, scripts, UGC concepts, ad creatives, product angles and creative testing. Pricing is quote-based." },
+  { pattern: /automation|n8n|workflow|agent|chatbot|crm|lead|email|whatsapp|gmail|slack/i, reply: "AI Automation & n8n Systems cover workflow automation, AI agents, triggers, branching logic, APIs, webhooks, CRM operations and notifications. Catalogue launch prices start at $800 for n8n-Only Level 1; full projects start at $2,100 for Level 1." },
+  { pattern: /service|offer|what do you (do|sell)|catalog/i, reply: "The seven service lines are AI Automation & n8n Systems, Amazon & Marketplace Commerce, Shopify & DTC Commerce, SEO & PPC Growth Systems, Brand & Website Systems, AI UGC & Creative Systems, and Project Delivery & Automation." },
+  { pattern: /contact|call|human|reach|email|team/i, reply: "Send your project brief using the Contact page. The team reviews briefs and replies by email. Confirm the current contact email shown on the website before sending sensitive information." }
+];
+const CHAT_FALLBACK = "I can help with services, package prices, payments, the six-stage process, industries, and accounts. For a question outside this FAQ, send a brief through the website Contact page.";
+
+async function handleChat(request, env) {
+  const throttle = await rateLimit(request, env, "chat", 30, 3600);
+  if (!throttle.ok) return json({ error: "rate_limited" }, 429);
+  const p = await readJson(request, 4096);
+  const message = str(p.message, 300);
+  if (!message) return json({ error: "message_required" }, 422);
+  const match = CHAT_KB.find((item) => item.pattern.test(message));
+  return json({ ok: true, reply: str(match?.reply || CHAT_FALLBACK, 1200), mode: "faq" });
+}
+
 async function handleSignup(request, env) {
   const throttle = await rateLimit(request, env, "auth-signup", 8, 3600);
   if (!throttle.ok) return json({ error: "rate_limited" }, 429);
@@ -379,6 +411,7 @@ async function apiRoute(request, env, url) {
   if (request.method === "POST" && !isSameOrigin(request)) return json({ error: "origin_not_allowed" }, 403);
   if (request.method === "POST" && path === "/api/contact") return handleContact(request, env);
   if (request.method === "POST" && path === "/api/newsletter") return handleNewsletter(request, env);
+  if (request.method === "POST" && path === "/api/chat") return handleChat(request, env);
   if (request.method === "POST" && path === "/api/auth/signup") return handleSignup(request, env);
   if (request.method === "POST" && path === "/api/auth/login") return handleLogin(request, env);
   if (request.method === "POST" && path === "/api/auth/logout") return handleLogout(request, env);
