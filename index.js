@@ -182,12 +182,12 @@ async function handleContact(request, env) {
   // Suppress matching inquiries for 24 hours only after a prior notification was accepted.
   const duplicate = await env.DB.prepare(`SELECT id FROM inquiries
     WHERE lower(email)=? AND service=? AND service_value=? AND message=?
-      AND notification_status='sent'
+      AND notification_status IN ('sent','accepted')
       AND created_at >= strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 day')
     ORDER BY created_at DESC LIMIT 1`)
     .bind(email, inquiry.service, inquiry.serviceValue, message).first();
   if (duplicate) {
-    return json({ ok: true, duplicate: true, notification: "sent", message: "We already received a matching inquiry recently." }, 200);
+    return json({ ok: true, duplicate: true, notification: "accepted", message: "We already received a matching inquiry recently." }, 200);
   }
 
   await env.DB.prepare(`INSERT INTO inquiries
@@ -215,7 +215,7 @@ async function handleContact(request, env) {
           reference, source: "1ProAgency Cloudflare Worker"
         })
       });
-      notification = notify.ok ? "sent" : "failed";
+      notification = notify.ok ? "accepted" : "failed";
       if (!notify.ok) notificationError = `Formspree HTTP ${notify.status}`;
     } catch (err) {
       notification = "failed";
