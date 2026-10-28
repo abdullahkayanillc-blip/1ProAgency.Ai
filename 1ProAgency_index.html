@@ -1152,7 +1152,7 @@ details p{margin:10px 0 0}
 <label for="f-country">Country</label>
 <input id="f-country" name="country" placeholder="Country" type="text"/>
 </div>
-<div class="field"><label for="f-service">Package or service</label><select id="f-service" name="service"><option value="">Select an option</option><optgroup label="Packages"><option value="audit">Free automation audit</option><option value="quick-win">Quick-Win workflow ($297)</option><option value="n8n-only">n8n-only setup (from $800)</option><option value="full-project">n8n Full Project (from $2,100)</option><option value="business-os-starter">AI Business OS, Starter ($4,000)</option><option value="business-os-growth">AI Business OS, Growth ($8,500)</option><option value="business-os-complete">AI Business OS, Complete ($13,500)</option></optgroup><optgroup label="Service lines"><option value="ai-automation">AI Automation &amp; n8n Systems</option><option value="amazon">Amazon &amp; Marketplace Commerce</option><option value="shopify">Shopify &amp; DTC Commerce</option><option value="seo-ppc">SEO &amp; PPC Growth Systems</option><option value="brand-web">Brand &amp; Website Systems</option><option value="ai-ugc">AI UGC &amp; Creative Systems</option><option value="delivery">Project Delivery &amp; Automation</option></optgroup><option value="not-sure">Not sure yet</option></select></div>
+<div class="field"><label for="f-service">Package or service</label><select id="f-service" name="service" required><option value="">Select an option</option><optgroup label="Packages"><option value="audit">Free automation audit</option><option value="quick-win">Quick-Win workflow ($297)</option><option value="n8n-only">n8n-only setup (from $800)</option><option value="full-project">n8n Full Project (from $2,100)</option><option value="business-os-starter">AI Business OS, Starter ($4,000)</option><option value="business-os-growth">AI Business OS, Growth ($8,500)</option><option value="business-os-complete">AI Business OS, Complete ($13,500)</option></optgroup><optgroup label="Service lines"><option value="ai-automation">AI Automation &amp; n8n Systems</option><option value="amazon">Amazon &amp; Marketplace Commerce</option><option value="shopify">Shopify &amp; DTC Commerce</option><option value="seo-ppc">SEO &amp; PPC Growth Systems</option><option value="brand-web">Brand &amp; Website Systems</option><option value="ai-ugc">AI UGC &amp; Creative Systems</option><option value="delivery">Project Delivery &amp; Automation</option></optgroup><option value="not-sure">Not sure yet</option></select></div>
 <div class="field"><label for="f-level">Complexity level, if known</label><select id="f-level" name="level"><option value="">Choose if known</option><option value="1">Level 1: 1 to 3 workflows</option><option value="2">Level 2: 3 to 6 workflows</option><option value="3">Level 3: 6 to 10 workflows</option><option value="4">Level 4: 10+ workflows</option><option value="not-sure">Not sure yet</option></select></div>
 <div class="field wide">
 <label for="f-message">Tell us about your project</label>
@@ -1741,7 +1741,7 @@ var tiles = INDUSTRIES.map(function (row) {
       if (field("message").length < 10) { statusEl.textContent = "Tell us a little about the work (at least 10 characters)."; return; }
       var consentBox = form.elements.namedItem("consent"); if (!consentBox || !consentBox.checked) { statusEl.textContent = "Please tick the consent box so we can reply to your brief."; return; } var id = makeId();
       var payload = {
-        submissionId: id, submittedAt: new Date().toISOString(), sourcePage: "contact",
+        submissionId: id, submittedAt: new Date().toISOString(), sourcePage: "contact", website: field("website_url"),
         name: name, email: email, country: field("country"),
         service: label("service"), serviceValue: field("service"),
         level: label("level"), levelValue: field("level"),
@@ -1765,7 +1765,8 @@ var tiles = INDUSTRIES.map(function (row) {
         var messages = {
           invalid_input: "Please check your name, email, message and consent, then try again.",
           rate_limited: "Too many submissions in a short time. Please wait a little and try again.",
-          spam_rejected: "Your request could not be accepted. Please review the form and try again."
+          spam_rejected: "Your request could not be accepted. Please review the form and try again.",
+          notification_failed: "We could not confirm the email notification. Your brief may be saved; please try again shortly or email " + CONFIG.supportEmail + "."
         };
         statusEl.textContent = messages[err && err.message] || "We could not save your brief. Please email " + CONFIG.supportEmail + ".";
       });
