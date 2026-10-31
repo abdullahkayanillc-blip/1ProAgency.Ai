@@ -1,6 +1,8 @@
 const SESSION_COOKIE = "pa_session";
 const SESSION_DAYS = 14;
 const ADMIN_EMAIL = "abdullahkayanillc@gmail.com";
+// Cloudflare Workers Web Crypto PBKDF2 iteration limit.
+const PBKDF2_ITERATIONS = 100000;
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/i;
 const ORDER_STATUS = new Set([
   "awaiting_payment", "paid", "in_progress", "qa", "delivered", "completed", "cancelled"
@@ -59,7 +61,7 @@ async function passwordHash(password, saltB64) {
   const bits = await crypto.subtle.deriveBits({
     name: "PBKDF2",
     salt: fromB64url(saltB64),
-    iterations: 150000,
+    iterations: PBKDF2_ITERATIONS,
     hash: "SHA-256"
   }, key, 256);
   return base64url(new Uint8Array(bits));
@@ -226,7 +228,7 @@ async function handleContact(request, env) {
     .bind(notification, notificationError, inquiryId).run();
 
   // Do not tell the visitor the inquiry completed successfully unless the email provider accepted it.
-  if (notification !== "sent") {
+  if (notification !== "accepted") {
     return json({
       error: "notification_failed",
       reference,
